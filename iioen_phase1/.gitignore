@@ -13,3 +13,12 @@ __pycache__/
 venv/
 **/venv/
 .DS_Store
+# Local Phase 1 backups
+app_phase1_backup/
+requirements_phase1_backup.txt
+docker-compose_phase1_backup.yml
+# Phase 1 local backups
+app_phase1_backup/
+requirements_phase1_backup.txt
+docker-compose_phase1_backup.yml
+docker-compose_phase1_backup.txt
