@@ -10,13 +10,12 @@ def write_audit(
     status: str,
     detail: str | None = None,
 ):
-    
     entry = AuditLog(
         tenant_id=tenant_id,
         event_type=event_type,
         status=status,
         detail=detail,
     )
-    
+
     db.add(entry)
     db.commit()

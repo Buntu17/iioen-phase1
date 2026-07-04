@@ -1,21 +1,20 @@
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    database_url: str = Field(alias="DATABASE_URL")
-    master_key_b64: str = Field(alias="MASTER_KEY_B64")
-    api_key_pepper: str = Field(alias="API_KEY_PEPPER")
-    admin_token: str = Field(alias="ADMIN_TOKEN")
+    database_url: str
+    redis_url: str
+    master_key_b64: str
+    api_key_pepper: str
+    admin_token: str
 
-    app_name: str = "IIOEN Phase 1 API"
-    environment: str = "development"
+    app_env: str = "local"
+    request_time_drift_seconds: int = 60
+    nonce_ttl_seconds: int = 120
+    rate_limit_per_minute: int = 120
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    class Config:
+        env_file = ".env"
 
-
+        
 settings = Settings()
