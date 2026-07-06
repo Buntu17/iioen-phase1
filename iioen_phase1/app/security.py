@@ -7,6 +7,7 @@ import redis
 from fastapi import HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.beacon import write_beacon_event
 from app.config import settings
 from app.models import Tenant
 
@@ -82,36 +83,133 @@ def verify_signed_request(db: Session, request: Request, body_bytes: bytes) -> T
     signature = request.headers.get("X-IIOEN-Signature")
 
     if not api_key:
+        write_beacon_event(
+            db=db,
+            request=request,
+            event_type="missing_api_key",
+            severity="medium",
+            risk_score=45,
+            reason="Request missing X-IIOEN-API-Key header.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=401, detail="Missing X-IIOEN-API-Key")
 
     tenant = get_tenant_from_api_key(db, api_key)
 
     if not tenant:
+        write_beacon_event(
+            db=db,
+            request=request,
+            event_type="invalid_api_key",
+            severity="high",
+            risk_score=75,
+            reason="Request used an API key that does not match any tenant.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=401, detail="Invalid API key")
 
     if not tenant.is_active:
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="disabled_tenant_key_used",
+            severity="high",
+            risk_score=80,
+            reason="Disabled tenant attempted to access protected endpoint.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=403, detail="Tenant is disabled")
 
     if tenant.requests_used >= tenant.monthly_request_limit:
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="quota_exceeded",
+            severity="medium",
+            risk_score=40,
+            reason="Tenant exceeded monthly request limit.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=429, detail="Monthly request limit exceeded")
 
     if not timestamp:
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="missing_timestamp",
+            severity="medium",
+            risk_score=45,
+            reason="Signed request missing X-IIOEN-Timestamp.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=400, detail="Missing X-IIOEN-Timestamp")
 
     if not nonce:
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="missing_nonce",
+            severity="medium",
+            risk_score=45,
+            reason="Signed request missing X-IIOEN-Nonce.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=400, detail="Missing X-IIOEN-Nonce")
 
     if not signature:
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="missing_signature",
+            severity="high",
+            risk_score=70,
+            reason="Signed request missing X-IIOEN-Signature.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=401, detail="Missing X-IIOEN-Signature")
 
     try:
         ts = int(timestamp)
     except ValueError:
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="invalid_timestamp",
+            severity="medium",
+            risk_score=50,
+            reason="Signed request timestamp is not a valid integer.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=400, detail="Invalid timestamp")
 
     now = int(time.time())
 
     if abs(now - ts) > settings.request_time_drift_seconds:
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="expired_request",
+            severity="high",
+            risk_score=70,
+            reason="Signed request timestamp is outside allowed drift window.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=401, detail="Request expired")
 
     body_hash = canonical_body_hash(body_bytes)
@@ -131,6 +229,17 @@ def verify_signed_request(db: Session, request: Request, body_bytes: bytes) -> T
     ).hexdigest()
 
     if not hmac.compare_digest(expected, signature):
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="invalid_request_signature",
+            severity="critical",
+            risk_score=90,
+            reason="Request signature did not match expected HMAC signature.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=401, detail="Invalid request signature")
 
     nonce_key = f"iioen:nonce:{tenant.id}:{nonce}"
@@ -143,6 +252,17 @@ def verify_signed_request(db: Session, request: Request, body_bytes: bytes) -> T
     )
 
     if not was_set:
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="replay_attack_detected",
+            severity="critical",
+            risk_score=95,
+            reason="Nonce was reused inside the replay protection window.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
         raise HTTPException(status_code=401, detail="Replay attack detected")
 
     return tenant

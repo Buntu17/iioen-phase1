@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.audit import write_audit
+from app.beacon import beacon_public_view
 from app.crypto_agility import create_key_version
 from app.database import get_db
-from app.models import Tenant
-from app.schemas import TenantCreate, TenantCreateResponse, TenantPublic
+from app.models import BeaconEvent, Tenant
+from app.schemas import BeaconEventsResponse, TenantCreate, TenantCreateResponse, TenantPublic
 from app.security import (
     generate_api_key,
     generate_signing_secret,
@@ -74,6 +75,26 @@ def list_tenants(
         }
         for t in tenants
     ]
+
+
+@router.get("/beacon-events", response_model=BeaconEventsResponse)
+def list_beacon_events(
+    authorization: str | None = Header(default=None),
+    limit: int = Query(default=25, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    verify_admin_token(authorization)
+
+    events = (
+        db.query(BeaconEvent)
+        .order_by(BeaconEvent.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "events": [beacon_public_view(event) for event in events]
+    }
 
 
 @router.patch("/tenants/{tenant_id}/disable")

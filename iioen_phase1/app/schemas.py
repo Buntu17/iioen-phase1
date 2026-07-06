@@ -81,3 +81,25 @@ class RedactResponse(BaseModel):
     redacted: Any
     policy: str
     note: str
+
+
+class BeaconEventPublic(BaseModel):
+    id: int
+    tenant_id: int | None = None
+    event_type: str
+    severity: str
+    risk_score: int
+    reason: str | None = None
+    request_id: str | None = None
+    method: str | None = None
+    path: str | None = None
+    source_ip: str | None = None
+    forwarded_for: str | None = None
+    user_agent: str | None = None
+    nonce: str | None = None
+    body_sha256: str | None = None
+    created_at: str | None = None
+
+
+class BeaconEventsResponse(BaseModel):
+    events: list[BeaconEventPublic]

@@ -12,7 +12,7 @@ class Tenant(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     company_name: Mapped[str] = mapped_column(String(200), nullable=False)
 
-    # Phase 2 security: API keys are stored as hashes, not plaintext.
+    # API keys are stored as hashes, not plaintext.
     api_key_hash: Mapped[str] = mapped_column(
         String(128),
         unique=True,
@@ -63,5 +63,32 @@ class AuditLog(Base):
     event_type: Mapped[str] = mapped_column(String(100), nullable=False)
     status: Mapped[str] = mapped_column(String(50), nullable=False)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class BeaconEvent(Base):
+    __tablename__ = "beacon_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+
+    tenant_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    event_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    severity: Mapped[str] = mapped_column(String(30), nullable=False, default="low")
+    risk_score: Mapped[int] = mapped_column(Integer, default=0)
+
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    path: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+    source_ip: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    forwarded_for: Mapped[str | None] = mapped_column(Text, nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    nonce: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    body_sha256: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
