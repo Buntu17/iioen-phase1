@@ -16,6 +16,12 @@ from app.rapidapi_tenants import (
     resolve_rapidapi_tenant,
 )
 from app.redaction import redact_payload
+from app.product_info import (
+    get_endpoint_reference,
+    get_example_payloads,
+    get_launch_checklist,
+    get_product_info,
+)
 from app.schemas import (
     DecryptRequest,
     DecryptResponse,
@@ -76,6 +82,27 @@ async def get_rapidapi_tenant_context(
     )
 
     return tenant, rapidapi_context
+
+
+
+@router.get("/public/listing")
+async def rapidapi_public_listing():
+    return get_product_info()
+
+
+@router.get("/public/endpoints")
+async def rapidapi_public_endpoints():
+    return get_endpoint_reference()
+
+
+@router.get("/public/examples")
+async def rapidapi_public_examples():
+    return get_example_payloads()
+
+
+@router.get("/public/launch-checklist")
+async def rapidapi_public_launch_checklist():
+    return get_launch_checklist()
 
 
 @router.get("/health")
