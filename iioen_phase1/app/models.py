@@ -1,9 +1,13 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+
+def default_billing_period_end():
+    return datetime.utcnow() + timedelta(days=30)
 
 
 class Tenant(Base):
@@ -22,8 +26,21 @@ class Tenant(Base):
 
     signing_secret: Mapped[str] = mapped_column(String(200), nullable=False)
 
+    # Phase 3: RapidAPI-first product plan fields.
     plan_name: Mapped[str] = mapped_column(String(50), default="free")
     monthly_request_limit: Mapped[int] = mapped_column(Integer, default=1000)
+    rate_limit_per_minute: Mapped[int] = mapped_column(Integer, default=60)
+
+    # Phase 3: subscription state.
+    subscription_status: Mapped[str] = mapped_column(String(50), default="active")
+    billing_period_start: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    billing_period_end: Mapped[datetime] = mapped_column(DateTime, default=default_billing_period_end)
+
+    # Phase 3: optional RapidAPI marketplace metadata.
+    rapidapi_user: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    rapidapi_subscription: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    rapidapi_plan: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
     requests_used: Mapped[int] = mapped_column(Integer, default=0)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)

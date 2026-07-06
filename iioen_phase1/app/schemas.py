@@ -6,14 +6,16 @@ from pydantic import BaseModel, Field
 class TenantCreate(BaseModel):
     company_name: str = Field(min_length=2, max_length=200)
     plan_name: str = "free"
-    monthly_request_limit: int = 1000
+    subscription_status: str = "active"
 
 
 class TenantPublic(BaseModel):
     tenant_id: int
     company_name: str
     plan_name: str
+    subscription_status: str
     monthly_request_limit: int
+    rate_limit_per_minute: int
     requests_used: int
     is_active: bool
 
@@ -24,8 +26,15 @@ class TenantCreateResponse(BaseModel):
     api_key: str
     signing_secret: str
     plan_name: str
+    subscription_status: str
     monthly_request_limit: int
+    rate_limit_per_minute: int
     important: str
+
+
+class TenantPlanUpdate(BaseModel):
+    plan_name: str
+    subscription_status: str = "active"
 
 
 class EncryptRequest(BaseModel):
@@ -68,9 +77,17 @@ class UsageResponse(BaseModel):
     tenant_id: int
     company_name: str
     plan_name: str
+    subscription_status: str
     requests_used: int
     monthly_request_limit: int
     requests_remaining: int
+    rate_limit_per_minute: int
+    billing_period_start: str | None = None
+    billing_period_end: str | None = None
+
+
+class PlansResponse(BaseModel):
+    plans: dict[str, Any]
 
 
 class RedactRequest(BaseModel):

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.audit import write_audit
+from app.billing import ensure_billing_period
 from app.crypto_agility import (
     decrypt_with_registry,
     encrypt_with_registry,
@@ -42,6 +43,13 @@ async def get_verified_tenant(request: Request, db: Session):
 def count_usage(db: Session, tenant):
     tenant.requests_used += 1
     db.commit()
+
+
+def datetime_to_text(value):
+    if not value:
+        return None
+
+    return value.isoformat()
 
 
 @router.post("/encrypt", response_model=EncryptResponse)
@@ -179,6 +187,7 @@ async def usage_endpoint(
     db: Session = Depends(get_db),
 ):
     tenant = await get_verified_tenant(request, db)
+    tenant = ensure_billing_period(db, tenant)
 
     write_audit(db, tenant.id, "usage", "success")
 
@@ -186,7 +195,11 @@ async def usage_endpoint(
         tenant_id=tenant.id,
         company_name=tenant.company_name,
         plan_name=tenant.plan_name,
+        subscription_status=tenant.subscription_status,
         requests_used=tenant.requests_used,
         monthly_request_limit=tenant.monthly_request_limit,
         requests_remaining=max(tenant.monthly_request_limit - tenant.requests_used, 0),
+        rate_limit_per_minute=tenant.rate_limit_per_minute,
+        billing_period_start=datetime_to_text(tenant.billing_period_start),
+        billing_period_end=datetime_to_text(tenant.billing_period_end),
     )

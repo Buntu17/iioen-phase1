@@ -3,10 +3,19 @@ from sqlalchemy.orm import Session
 
 from app.audit import write_audit
 from app.beacon import beacon_public_view
+from app.billing import apply_plan_to_tenant
 from app.crypto_agility import create_key_version
 from app.database import get_db
 from app.models import BeaconEvent, Tenant
-from app.schemas import BeaconEventsResponse, TenantCreate, TenantCreateResponse, TenantPublic
+from app.plans import PLAN_REGISTRY
+from app.schemas import (
+    BeaconEventsResponse,
+    PlansResponse,
+    TenantCreate,
+    TenantCreateResponse,
+    TenantPlanUpdate,
+    TenantPublic,
+)
 from app.security import (
     generate_api_key,
     generate_signing_secret,
@@ -16,6 +25,17 @@ from app.security import (
 
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/plans", response_model=PlansResponse)
+def list_plans(
+    authorization: str | None = Header(default=None),
+):
+    verify_admin_token(authorization)
+
+    return {
+        "plans": PLAN_REGISTRY,
+    }
 
 
 @router.post("/tenants", response_model=TenantCreateResponse)
@@ -33,8 +53,12 @@ def create_tenant(
         company_name=payload.company_name,
         api_key_hash=hash_api_key(api_key),
         signing_secret=signing_secret,
+    )
+
+    apply_plan_to_tenant(
+        tenant=tenant,
         plan_name=payload.plan_name,
-        monthly_request_limit=payload.monthly_request_limit,
+        subscription_status=payload.subscription_status,
     )
 
     db.add(tenant)
@@ -42,7 +66,13 @@ def create_tenant(
     db.refresh(tenant)
 
     create_key_version(db, tenant)
-    write_audit(db, tenant.id, "tenant_created", "success")
+    write_audit(
+        db,
+        tenant.id,
+        "tenant_created",
+        "success",
+        f"plan={tenant.plan_name}; status={tenant.subscription_status}",
+    )
 
     return {
         "tenant_id": tenant.id,
@@ -50,7 +80,9 @@ def create_tenant(
         "api_key": api_key,
         "signing_secret": signing_secret,
         "plan_name": tenant.plan_name,
+        "subscription_status": tenant.subscription_status,
         "monthly_request_limit": tenant.monthly_request_limit,
+        "rate_limit_per_minute": tenant.rate_limit_per_minute,
         "important": "Save api_key and signing_secret now. In production, show these only once.",
     }
 
@@ -69,12 +101,57 @@ def list_tenants(
             "tenant_id": t.id,
             "company_name": t.company_name,
             "plan_name": t.plan_name,
+            "subscription_status": t.subscription_status,
             "monthly_request_limit": t.monthly_request_limit,
+            "rate_limit_per_minute": t.rate_limit_per_minute,
             "requests_used": t.requests_used,
             "is_active": t.is_active,
         }
         for t in tenants
     ]
+
+
+@router.patch("/tenants/{tenant_id}/plan", response_model=TenantPublic)
+def update_tenant_plan(
+    tenant_id: int,
+    payload: TenantPlanUpdate,
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    verify_admin_token(authorization)
+
+    tenant = db.get(Tenant, tenant_id)
+
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+
+    apply_plan_to_tenant(
+        tenant=tenant,
+        plan_name=payload.plan_name,
+        subscription_status=payload.subscription_status,
+    )
+
+    db.commit()
+    db.refresh(tenant)
+
+    write_audit(
+        db,
+        tenant.id,
+        "tenant_plan_updated",
+        "success",
+        f"plan={tenant.plan_name}; status={tenant.subscription_status}",
+    )
+
+    return {
+        "tenant_id": tenant.id,
+        "company_name": tenant.company_name,
+        "plan_name": tenant.plan_name,
+        "subscription_status": tenant.subscription_status,
+        "monthly_request_limit": tenant.monthly_request_limit,
+        "rate_limit_per_minute": tenant.rate_limit_per_minute,
+        "requests_used": tenant.requests_used,
+        "is_active": tenant.is_active,
+    }
 
 
 @router.get("/beacon-events", response_model=BeaconEventsResponse)

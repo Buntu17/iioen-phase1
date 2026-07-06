@@ -8,6 +8,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.beacon import write_beacon_event
+from app.billing import ensure_billing_period, tenant_can_use_api
 from app.config import settings
 from app.models import Tenant
 
@@ -110,6 +111,8 @@ def verify_signed_request(db: Session, request: Request, body_bytes: bytes) -> T
         )
         raise HTTPException(status_code=401, detail="Invalid API key")
 
+    ensure_billing_period(db, tenant)
+
     if not tenant.is_active:
         write_beacon_event(
             db=db,
@@ -123,6 +126,23 @@ def verify_signed_request(db: Session, request: Request, body_bytes: bytes) -> T
             nonce=nonce,
         )
         raise HTTPException(status_code=403, detail="Tenant is disabled")
+
+    if not tenant_can_use_api(tenant):
+        write_beacon_event(
+            db=db,
+            request=request,
+            tenant_id=tenant.id,
+            event_type="subscription_blocked",
+            severity="high",
+            risk_score=80,
+            reason=f"Tenant subscription status is '{tenant.subscription_status}'.",
+            body_bytes=body_bytes,
+            nonce=nonce,
+        )
+        raise HTTPException(
+            status_code=402,
+            detail=f"Subscription status '{tenant.subscription_status}' is not allowed to use the API.",
+        )
 
     if tenant.requests_used >= tenant.monthly_request_limit:
         write_beacon_event(
@@ -277,5 +297,10 @@ def check_rate_limit(tenant: Tenant):
     if current == 1:
         redis_client.expire(key, 70)
 
-    if current > settings.rate_limit_per_minute:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+    tenant_limit = tenant.rate_limit_per_minute or settings.rate_limit_per_minute
+
+    if current > tenant_limit:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Rate limit exceeded for plan '{tenant.plan_name}'",
+        )
