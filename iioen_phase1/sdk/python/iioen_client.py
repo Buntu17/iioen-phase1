@@ -75,6 +75,8 @@ class IIOENClient:
         data: Any,
         aad: dict[str, Any] | None = None,
         redact_preview: bool = False,
+        segment: str = "general",
+        environment: str = "default",
     ):
         return self._request(
             "POST",
@@ -83,16 +85,26 @@ class IIOENClient:
                 "data": data,
                 "aad": aad,
                 "redact_preview": redact_preview,
+                "segment": segment,
+                "environment": environment,
             },
         )
 
-    def decrypt(self, envelope: dict[str, Any], aad: dict[str, Any] | None = None):
+    def decrypt(
+        self,
+        envelope: dict[str, Any],
+        aad: dict[str, Any] | None = None,
+        segment: str | None = None,
+        environment: str | None = None,
+    ):
         return self._request(
             "POST",
             "/v1/decrypt",
             {
                 "envelope": envelope,
                 "aad": aad,
+                "segment": segment,
+                "environment": environment,
             },
         )
 

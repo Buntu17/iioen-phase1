@@ -32,6 +32,8 @@ class EncryptRequest(BaseModel):
     data: Any
     aad: dict[str, Any] | None = None
     redact_preview: bool = False
+    segment: str = "general"
+    environment: str = "default"
 
 
 class EncryptResponse(BaseModel):
@@ -42,6 +44,8 @@ class EncryptResponse(BaseModel):
 class DecryptRequest(BaseModel):
     envelope: dict[str, Any]
     aad: dict[str, Any] | None = None
+    segment: str | None = None
+    environment: str | None = None
 
 
 class DecryptResponse(BaseModel):
@@ -56,6 +60,8 @@ class VerifyResponse(BaseModel):
     valid_shape: bool
     alg: str | None = None
     kid: str | None = None
+    segment: str | None = None
+    segment_policy: str | None = None
 
 
 class UsageResponse(BaseModel):

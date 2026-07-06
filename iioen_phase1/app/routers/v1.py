@@ -22,6 +22,11 @@ from app.schemas import (
     VerifyResponse,
 )
 from app.security import check_rate_limit, verify_signed_request
+from app.segmentation import (
+    build_segment_aad,
+    segment_response_metadata,
+    validate_segment_operation,
+)
 
 
 router = APIRouter(prefix="/v1", tags=["iioen-api"])
@@ -47,12 +52,27 @@ async def encrypt_endpoint(
 ):
     tenant = await get_verified_tenant(request, db)
 
+    validate_segment_operation(payload.segment, "encrypt")
+
     key_version = get_active_key(db, tenant)
+
+    segmented_aad = build_segment_aad(
+        aad=payload.aad,
+        segment=payload.segment,
+        environment=payload.environment,
+    )
 
     envelope = encrypt_with_registry(
         data=payload.data,
         key_version=key_version,
-        aad=payload.aad,
+        aad=segmented_aad,
+    )
+
+    envelope.update(
+        segment_response_metadata(
+            segment=payload.segment,
+            environment=payload.environment,
+        )
     )
 
     redacted_preview = None
@@ -61,7 +81,7 @@ async def encrypt_endpoint(
         redacted_preview = redact_payload(payload.data)
 
     count_usage(db, tenant)
-    write_audit(db, tenant.id, "encrypt", "success")
+    write_audit(db, tenant.id, "encrypt", "success", f"segment={payload.segment}")
 
     return EncryptResponse(
         envelope=envelope,
@@ -77,17 +97,28 @@ async def decrypt_endpoint(
 ):
     tenant = await get_verified_tenant(request, db)
 
+    segment = payload.segment or payload.envelope.get("segment") or "general"
+    environment = payload.environment or payload.envelope.get("environment") or "default"
+
+    validate_segment_operation(segment, "decrypt")
+
     kid = payload.envelope.get("kid")
     key_version = get_key_by_kid(db, tenant, kid)
+
+    segmented_aad = build_segment_aad(
+        aad=payload.aad,
+        segment=segment,
+        environment=environment,
+    )
 
     data = decrypt_with_registry(
         envelope=payload.envelope,
         key_version=key_version,
-        aad=payload.aad,
+        aad=segmented_aad,
     )
 
     count_usage(db, tenant)
-    write_audit(db, tenant.id, "decrypt", "success")
+    write_audit(db, tenant.id, "decrypt", "success", f"segment={segment}")
 
     return DecryptResponse(data=data)
 
@@ -121,6 +152,8 @@ async def verify_endpoint(
         valid_shape=valid_shape,
         alg=envelope.get("alg"),
         kid=envelope.get("kid"),
+        segment=envelope.get("segment"),
+        segment_policy=envelope.get("segment_policy"),
     )
 
 
