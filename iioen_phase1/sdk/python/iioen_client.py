@@ -70,13 +70,19 @@ class IIOENClient:
 
         return response.json()
 
-    def encrypt(self, data: Any, aad: dict[str, Any] | None = None):
+    def encrypt(
+        self,
+        data: Any,
+        aad: dict[str, Any] | None = None,
+        redact_preview: bool = False,
+    ):
         return self._request(
             "POST",
             "/v1/encrypt",
             {
                 "data": data,
                 "aad": aad,
+                "redact_preview": redact_preview,
             },
         )
 
@@ -96,6 +102,15 @@ class IIOENClient:
             "/v1/verify",
             {
                 "envelope": envelope,
+            },
+        )
+
+    def redact(self, data: Any):
+        return self._request(
+            "POST",
+            "/v1/redact",
+            {
+                "data": data,
             },
         )
 

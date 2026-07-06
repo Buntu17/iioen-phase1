@@ -9,11 +9,14 @@ from app.crypto_agility import (
     get_key_by_kid,
 )
 from app.database import get_db
+from app.redaction import redact_payload
 from app.schemas import (
     DecryptRequest,
     DecryptResponse,
     EncryptRequest,
     EncryptResponse,
+    RedactRequest,
+    RedactResponse,
     UsageResponse,
     VerifyRequest,
     VerifyResponse,
@@ -52,10 +55,18 @@ async def encrypt_endpoint(
         aad=payload.aad,
     )
 
+    redacted_preview = None
+
+    if payload.redact_preview:
+        redacted_preview = redact_payload(payload.data)
+
     count_usage(db, tenant)
     write_audit(db, tenant.id, "encrypt", "success")
 
-    return EncryptResponse(envelope=envelope)
+    return EncryptResponse(
+        envelope=envelope,
+        redacted_preview=redacted_preview,
+    )
 
 
 @router.post("/decrypt", response_model=DecryptResponse)
@@ -91,7 +102,16 @@ async def verify_endpoint(
 
     envelope = payload.envelope
 
-    required_fields = ["iioen", "alg", "kid", "nonce", "ciphertext", "aad_sha256", "created_at"]
+    required_fields = [
+        "iioen",
+        "alg",
+        "kid",
+        "nonce",
+        "ciphertext",
+        "aad_sha256",
+        "created_at",
+    ]
+
     valid_shape = all(field in envelope for field in required_fields)
 
     count_usage(db, tenant)
@@ -102,6 +122,22 @@ async def verify_endpoint(
         alg=envelope.get("alg"),
         kid=envelope.get("kid"),
     )
+
+
+@router.post("/redact", response_model=RedactResponse)
+async def redact_endpoint(
+    payload: RedactRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    tenant = await get_verified_tenant(request, db)
+
+    result = redact_payload(payload.data)
+
+    count_usage(db, tenant)
+    write_audit(db, tenant.id, "redact", "success")
+
+    return RedactResponse(**result)
 
 
 @router.get("/usage", response_model=UsageResponse)

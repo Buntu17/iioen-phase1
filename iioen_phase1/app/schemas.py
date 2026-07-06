@@ -31,10 +31,12 @@ class TenantCreateResponse(BaseModel):
 class EncryptRequest(BaseModel):
     data: Any
     aad: dict[str, Any] | None = None
+    redact_preview: bool = False
 
 
 class EncryptResponse(BaseModel):
     envelope: dict[str, Any]
+    redacted_preview: dict[str, Any] | None = None
 
 
 class DecryptRequest(BaseModel):
@@ -63,3 +65,13 @@ class UsageResponse(BaseModel):
     requests_used: int
     monthly_request_limit: int
     requests_remaining: int
+
+
+class RedactRequest(BaseModel):
+    data: Any
+
+
+class RedactResponse(BaseModel):
+    redacted: Any
+    policy: str
+    note: str
