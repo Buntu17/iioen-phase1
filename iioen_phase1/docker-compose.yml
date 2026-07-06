@@ -7,10 +7,13 @@ services:
     ports:
       - "8000:8000"
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
     volumes:
       - .:/app
+    restart: unless-stopped
 
   postgres:
     image: postgres:16
@@ -23,6 +26,12 @@ services:
       - "5432:5432"
     volumes:
       - iioen_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iioen -d iioen"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   redis:
     image: redis:7
     container_name: iioen-redis

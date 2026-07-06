@@ -22,3 +22,13 @@ app_phase1_backup/
 requirements_phase1_backup.txt
 docker-compose_phase1_backup.yml
 docker-compose_phase1_backup.txt
+
+# Phase 2 local secret/test outputs
+phase2_tenant_response.json
+
+# Phase 2 local secret/test outputs
+phase2_tenant_response.json
+.env
+encrypted_response.json
+__pycache__/
+*.pyc
