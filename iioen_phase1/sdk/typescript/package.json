@@ -1,0 +1,34 @@
+{
+  "name": "@iioen/sdk",
+  "version": "0.4.0",
+  "description": "TypeScript SDK for IIOEN, the RapidAPI-first zero-trust encryption API.",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "test:signing": "npm run build && node dist/tests/test-signing.js",
+    "test:rapidapi": "npm run build && node dist/tests/test-rapidapi-sdk-integration.js"
+  },
+  "keywords": [
+    "iioen",
+    "encryption",
+    "rapidapi",
+    "zero-trust",
+    "api-security"
+  ],
+  "author": "IIOEN",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
