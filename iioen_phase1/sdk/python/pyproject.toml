@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iioen"
+version = "0.4.0"
+description = "Python SDK for IIOEN, the RapidAPI-first zero-trust encryption API."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+  { name = "IIOEN" }
+]
+license = { text = "Proprietary" }
+dependencies = [
+  "requests>=2.31.0"
+]
+keywords = ["iioen", "encryption", "rapidapi", "zero-trust", "api-security"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["iioen*"]

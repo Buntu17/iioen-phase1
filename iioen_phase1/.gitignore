@@ -33,3 +33,8 @@ encrypted_response.json
 __pycache__/
 *.pyc
 phase3_tenant_response.json
+sdk/python/venv/
+sdk/python/.venv/
+sdk/python/dist/
+sdk/python/build/
+sdk/python/*.egg-info/
