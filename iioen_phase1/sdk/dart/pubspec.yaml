@@ -1,0 +1,16 @@
+name: iioen
+description: Dart SDK for IIOEN, the RapidAPI-first zero-trust encryption API.
+version: 0.4.0
+repository: https://github.com/iioen/iioen-dart
+homepage: https://iioen.com
+publish_to: "none"
+
+environment:
+  sdk: ^3.4.0
+
+dependencies:
+  crypto: ^3.0.6
+  http: ^1.2.2
+
+dev_dependencies:
+  lints: ^4.0.0
